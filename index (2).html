@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coquette</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,Roboto,Arial,sans-serif;color:#3d2a31;background:#fff}
+[hidden]{display:none!important}
+header{position:sticky;top:0;background:#fff;border-bottom:1px solid #eee;padding:14px 16px;z-index:5}
+header{text-align:center;background:#ffe4ee}
+header b{display:inline-block;font:italic 30px Georgia,serif;color:#b03060;cursor:pointer;user-select:none;touch-action:manipulation}
+main{max-width:1100px;margin:auto;padding:0 12px 40px}
+h1{font-size:22px;margin:20px 4px 12px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:0 4px 14px}
+button{font:inherit;cursor:pointer;border:1px solid #ccc;background:#fff;color:#b03060;border-radius:30px;padding:9px 16px;white-space:nowrap}
+button.pri{background:#b03060;color:#fff;border-color:#b03060}
+button.full{width:100%;margin-top:10px;padding:13px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:20px 8px}
+@media(min-width:760px){.grid{grid-template-columns:repeat(3,1fr);gap:32px 14px}}
+.card{cursor:pointer;min-width:0}
+.foto{aspect-ratio:1;background:#f4f4f4;display:flex;align-items:center;justify-content:center;color:#999;overflow:hidden}
+.foto img{width:100%;height:100%;object-fit:cover}
+.card p{margin:4px 2px;font-size:14px;overflow-wrap:anywhere}
+.tag{color:#b8430c;font-weight:600}
+.gris{color:#707070}
+dialog{border:0;border-radius:14px;width:min(480px,94vw);max-height:90vh;padding:18px}
+dialog::backdrop{background:#0008}
+input,select,textarea{font:inherit;width:100%;padding:11px;border:1px solid #ccc;border-radius:8px;margin-top:4px}
+label{display:block;margin-top:10px;font-size:14px}
+.pago{background:#f4f4f4;border-radius:10px;padding:12px;margin-top:12px;font-size:14px}
+#admin{background:#f7f7f7;padding:14px;border-radius:12px;margin-top:16px}
+.fila{display:flex;gap:8px;align-items:center;justify-content:space-between;background:#fff;padding:8px;border-radius:8px;margin-top:6px}
+#wsp{position:fixed;right:14px;bottom:14px;background:#128c4a;color:#fff;border-radius:30px;padding:13px 18px;text-decoration:none;font-weight:600;box-shadow:0 3px 10px #0004;z-index:6}
+footer{padding-bottom:90px!important;text-align:center;padding:30px;color:#888;font-size:13px}
+</style>
+</head>
+<body>
+<header><b id="marca"></b> 🎀</header>
+<main>
+<section id="admin" hidden>
+  <h2>Panel del dueño</h2>
+  <details open><summary><b>1. Tus datos (aquí pones tu WhatsApp)</b></summary>
+    <form id="fAjustes">
+      <label>Nombre de la tienda<input name="nombre" required></label>
+      <label>Tu número de WhatsApp (9 dígitos)<input name="wsp" inputmode="numeric" pattern="9[0-9]{8}" required></label>
+      <label>Número de Yape<input name="yape" inputmode="numeric" pattern="9[0-9]{8}" required></label>
+      <label>Nombre del titular de Yape<input name="titular" required></label>
+      <label>Adelanto para separar (S/)<input name="adelanto" type="number" min="1" step="0.10" required></label>
+      <button class="pri full">Guardar datos</button>
+    </form>
+  </details>
+  <h3>2. Agregar o editar producto</h3>
+  <form id="fProd">
+    <label>Foto<input type="file" id="archivo" accept="image/*"></label>
+    <label>Nombre<input name="nombre" required></label>
+    <label>Precio (S/)<input name="precio" type="number" min="1" step="0.10" required></label>
+    <label>Categoría<input name="categoria" placeholder="Zapatillas, Ropa..." list="cats" required><datalist id="cats"><option>Zapatillas</option><option>Ropa</option><option>Accesorios</option><option>Bolsos</option></datalist></label>
+    <label>Tallas separadas por coma<input name="tallas" placeholder="38, 39, 40"></label>
+    <label>Descripción<textarea name="desc" rows="2"></textarea></label>
+    <label>Estado<select name="estado"><option>Disponible</option><option>Separado</option><option>Agotado</option></select></label>
+    <button class="pri full">Guardar producto</button>
+  </form>
+  <div id="lista"></div>
+  <h3>3. Publicar</h3>
+  <p>Descarga tu tienda y sube ese archivo a tu hosting. Hasta entonces, los cambios solo se ven en tu celular.</p>
+  <button class="pri full" id="descargar">Descargar mi tienda (index.html)</button>
+  <button class="full" id="salir">Ver como cliente</button>
+</section>
+
+<h1>Lanzamientos</h1>
+<div class="chips" id="chips"></div>
+<div class="grid" id="grid"></div>
+</main>
+<footer id="pie"></footer>
+<a id="wsp" target="_blank" rel="noopener" hidden>💬 Escríbenos por WhatsApp</a>
+
+<dialog id="login">
+  <form id="fLogin">
+    <label>Contraseña de dueña o dueño<input type="password" name="clave" autocomplete="current-password" required></label>
+    <p class="tag" id="error" hidden>Contraseña incorrecta</p>
+    <button class="pri full">Entrar</button>
+    <button type="button" class="full" id="cancelar">Cancelar</button>
+  </form>
+</dialog>
+
+<dialog id="modal">
+  <button id="cerrar">✕ Cerrar</button>
+  <div class="foto" id="mFoto" style="margin-top:10px"></div>
+  <h2 id="mNombre"></h2>
+  <p id="mPrecio"></p>
+  <p class="gris" id="mDesc"></p>
+  <form id="fPedido">
+    <label id="lTalla">Talla<select name="talla"></select></label>
+    
+    <label>Tu nombre<input name="cliente" required></label>
+    <label>Entrega<input name="entrega" placeholder="Distrito y dirección, o recojo" required></label>
+    <div class="pago" id="pago"></div>
+    <button class="pri full">Separar y comprar</button>
+  </form>
+</dialog>
+
+<script type="application/json" id="datos">{"ajustes":{"nombre":"Coquette","wsp":"","yape":"","titular":"","adelanto":20},"productos":[{"id":1,"nombre":"Producto de ejemplo","precio":150,"categoria":"Zapatillas","tallas":"39, 40, 41","desc":"Edítame desde el panel.","estado":"Disponible","foto":""},{"id":2,"nombre":"Otro ejemplo","precio":60,"categoria":"Ropa","tallas":"S, M, L","desc":"","estado":"Disponible","foto":""}]}</script>
+<script>
+const PLANTILLA = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+const $ = s => document.querySelector(s);
+const CLAVE = 'miTiendaBorrador';
+const publicado = JSON.parse($('#datos').textContent);
+let datos = publicado, filtro = 'Todo', actual = null, editando = null, foto = '';
+const soles = n => 'S/ ' + Number(n).toFixed(2);
+function el(tag, texto, clase){const e=document.createElement(tag);if(texto!=null)e.textContent=texto;if(clase)e.className=clase;return e}
+function ponerFoto(caja, src){caja.textContent='';if(src){const i=el('img');i.src=src;i.alt='';caja.append(i)}else caja.textContent='Sin foto'}
+
+function pintar(){
+  const a = datos.ajustes;
+  document.title = a.nombre; $('#marca').textContent = a.nombre;
+  $('#pie').textContent = '© ' + a.nombre + (a.wsp ? ' · WhatsApp ' + a.wsp : '');
+  $('#wsp').hidden = !a.wsp;
+  if(a.wsp) $('#wsp').href = 'https://wa.me/51'+a.wsp+'?text='+encodeURIComponent('Hola '+a.nombre+', quiero consultar por un producto.');
+  const cats = ['Todo', ...new Set(datos.productos.map(p=>p.categoria))];
+  if(!cats.includes(filtro)) filtro='Todo';
+  $('#chips').replaceChildren(...cats.map(c=>{const b=el('button',c,c===filtro?'pri':'');b.onclick=()=>{filtro=c;pintar()};return b}));
+  const vis = datos.productos.filter(p=>filtro==='Todo'||p.categoria===filtro);
+  $('#grid').replaceChildren(...vis.map(p=>{
+    const c=el('div',null,'card'), f=el('div',null,'foto'); ponerFoto(f,p.foto);
+    c.append(f, el('p',p.estado==='Disponible'?'Nuevo':p.estado,'tag'), el('p',p.nombre), el('p',p.categoria,'gris'), el('p',soles(p.precio)));
+    c.onclick=()=>abrir(p);
+    const dueno=!$('#admin').hidden;
+    if(dueno||p.estado==='Disponible'){
+      const b=el('button',dueno?'✏️ Editar':'Separar y comprar','pri full');
+      b.onclick=e=>{e.stopPropagation();dueno?editar(p):abrir(p)}; c.append(b);
+    }
+    return c;
+  }));
+  if(!vis.length) $('#grid').append(el('p','Pronto habrá productos.'));
+  $('#lista').replaceChildren(...datos.productos.map(p=>{
+    const f=el('div',null,'fila'), caja=el('span'), ed=el('button','Editar'), del=el('button','Borrar');
+    ed.onclick=()=>editar(p);
+    del.onclick=()=>{if(confirm('¿Borrar '+p.nombre+'?')){datos.productos=datos.productos.filter(x=>x!==p);if(editando===p){editando=null;foto='';$('#fProd').reset()}guardar()}};
+    caja.append(ed,' ',del); f.append(el('span',p.nombre+' · '+p.estado),caja); return f;
+  }));
+}
+
+function abrir(p){
+  actual=p; const f=$('#fPedido'); f.reset();
+  ponerFoto($('#mFoto'),p.foto);
+  $('#mNombre').textContent=p.nombre; $('#mPrecio').textContent=soles(p.precio); $('#mDesc').textContent=p.desc;
+  const tallas=(p.tallas||'').split(',').map(t=>t.trim()).filter(Boolean);
+  f.talla.replaceChildren(...tallas.map(t=>el('option',t)));
+  $('#lTalla').hidden=!tallas.length;
+  f.hidden=p.estado!=='Disponible';
+  if(f.hidden) $('#mDesc').textContent='Este producto está '+p.estado.toLowerCase()+'.';
+  pago(); $('#modal').showModal();
+}
+function monto(){return Math.min(datos.ajustes.adelanto,actual.precio)}
+function pago(){
+  const a=datos.ajustes;
+  $('#pago').textContent = a.yape
+    ? 'Sepáralo yapeando '+soles(monto())+' al '+a.yape+' ('+a.titular+')'+(actual.precio>monto()?' y paga el saldo de '+soles(actual.precio-monto())+' al recibirlo':'')+'. Envía la captura por WhatsApp; se confirma cuando verifiquemos el pago.'
+    : 'Te indicaremos cómo pagar por WhatsApp.';
+}
+$('#cerrar').onclick=()=>$('#modal').close();
+$('#fPedido').onsubmit=e=>{
+  e.preventDefault(); const f=e.target, a=datos.ajustes;
+  if(!a.wsp){alert('La tienda aún no tiene WhatsApp configurado.');return}
+  const texto=['Hola, quiero separar y comprar: '+actual.nombre,
+    f.talla.value?'Talla: '+f.talla.value:'', 'Precio: '+soles(actual.precio), 'Adelanto: '+soles(monto()), 'Saldo: '+soles(actual.precio-monto()),
+    'Nombre: '+f.cliente.value, 'Entrega: '+f.entrega.value].filter(Boolean).join('\n');
+  location.href='https://wa.me/51'+a.wsp+'?text='+encodeURIComponent(texto);
+};
+
+function guardar(){
+  try{localStorage.setItem(CLAVE,JSON.stringify(datos))}
+  catch(e){alert('No se pudo guardar el borrador en este navegador. Descarga tu tienda antes de cerrar.')}
+  pintar();
+}
+function modoAdmin(){
+  try{const b=JSON.parse(localStorage.getItem(CLAVE));if(b){datos=b;if(datos.ajustes.nombre==='Mi Tienda')datos.ajustes.nombre='Coquette'}}catch(e){}
+  if(datos===publicado) datos=structuredClone(publicado);
+  $('#admin').hidden=false;
+  const f=$('#fAjustes'); for(const k in datos.ajustes) f.elements[k].value=datos.ajustes[k];
+  pintar();
+}
+$('#fAjustes').onsubmit=e=>{
+  e.preventDefault(); const d=Object.fromEntries(new FormData(e.target));
+  d.adelanto=Number(d.adelanto); datos.ajustes=d; guardar(); alert('Datos guardados');
+};
+$('#archivo').onchange=e=>{
+  const file=e.target.files[0]; if(!file)return;
+  const img=new Image(), url=URL.createObjectURL(file);
+  img.onload=()=>{
+    const k=Math.min(1,700/Math.max(img.width,img.height)), c=document.createElement('canvas');
+    c.width=img.width*k; c.height=img.height*k;
+    const x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,c.width,c.height); x.drawImage(img,0,0,c.width,c.height);
+    foto=c.toDataURL('image/jpeg',.75); URL.revokeObjectURL(url);
+  };
+  img.onerror=()=>alert('No se pudo leer esa imagen. Prueba con JPG o PNG.');
+  img.src=url;
+};
+function editar(p){
+  editando=p; foto=p.foto; const f=$('#fProd'); f.reset();
+  for(const k of ['nombre','precio','categoria','tallas','desc','estado']) f.elements[k].value=p[k];
+  f.scrollIntoView({behavior:'smooth'});
+}
+$('#fProd').onsubmit=e=>{
+  e.preventDefault(); const d=Object.fromEntries(new FormData(e.target));
+  d.precio=Number(d.precio); d.foto=foto;
+  if(editando) Object.assign(editando,d); else datos.productos.unshift({id:Date.now(),...d});
+  editando=null; foto=''; e.target.reset(); guardar();
+};
+$('#descargar').onclick=()=>{
+  const json=JSON.stringify(datos).replace(/</g,'\\u003c');
+  const html=PLANTILLA.replace(/(<script type="application\/json" id="datos">)[\s\S]*?(<\/script>)/,(m,a,b)=>a+json+b);
+  const a=el('a'); a.href=URL.createObjectURL(new Blob([html],{type:'text/html'})); a.download='index.html';
+  document.body.append(a); a.click(); a.remove();
+};
+$('#salir').onclick=()=>{$('#admin').hidden=true;pintar();scrollTo(0,0)};
+function huella(t){let x=2166136261;for(const c of t)x=Math.imul(x^c.charCodeAt(0),16777619)>>>0;return x}
+let toques=0, espera;
+$('#marca').onclick=()=>{
+  clearTimeout(espera); espera=setTimeout(()=>toques=0,1500);
+  if(++toques<3)return;
+  toques=0; $('#fLogin').reset(); $('#error').hidden=true; $('#login').showModal();
+};
+$('#cancelar').onclick=()=>$('#login').close();
+$('#fLogin').onsubmit=e=>{
+  e.preventDefault();
+  if(huella(e.target.clave.value)!==3478156429){$('#error').hidden=false;return}
+  $('#login').close(); modoAdmin(); scrollTo(0,0);
+};
+pintar();
+</script>
+</body>
+</html>
